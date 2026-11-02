@@ -14,6 +14,13 @@ from src.data_loader import (
     split_data,
 )
 
+def crear_pipeline():
+    """Construye el pipeline de clasificación SVM."""
+    return Pipeline([
+        ("escalador", RobustScaler()),
+        ("clasificador", SVC()),
+    ])
+
 
 def main():
     # 1. Localizar la carpeta principal del proyecto.
@@ -30,10 +37,7 @@ def main():
     X_train, X_test, y_train, y_test = split_data(X, y)
 
     # 5. Construir nuestro pipeline.
-    modelo = Pipeline([
-        ("escalador", RobustScaler()),
-        ("clasificador", SVC()),
-    ])
+    modelo = crear_pipeline()
 
     # 6. Entrenar el pipeline completo.
     modelo.fit(X_train, y_train)
