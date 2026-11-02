@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import joblib
+import numpy as np
+
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import RobustScaler
@@ -47,6 +50,22 @@ def main():
 
     print("Accuracy:", round(accuracy, 4))
     print("F1 macro:", round(f1_macro, 4))
+
+    # Guardar el pipeline entrenado.
+    ruta_modelo = raiz / "models" / "svm_pipeline.joblib"
+    joblib.dump(modelo, ruta_modelo)
+
+    # Recuperar el pipeline desde el archivo.
+    modelo_recuperado = joblib.load(ruta_modelo)
+
+    # Comprobar que las predicciones no cambian.
+    predicciones_recuperadas = modelo_recuperado.predict(X_test)
+
+    if not np.array_equal(predicciones, predicciones_recuperadas):
+        raise RuntimeError("Las predicciones no coinciden.")
+
+    print("Modelo guardado:", ruta_modelo)
+    print("Verificación: predicciones idénticas.")
 
 
 if __name__ == "__main__":

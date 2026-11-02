@@ -5,3 +5,5 @@ __pycache__/
 .DS_Store
 # Estudios locales de Optuna
 reports/optuna/*.db
+# Pipeline SVM generado localmente
+models/svm_pipeline.joblib
