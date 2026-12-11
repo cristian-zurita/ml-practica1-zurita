@@ -50,13 +50,6 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import RobustScaler
 
 
-from pathlib import Path
-
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import RobustScaler
-
-
 # Nombres de las 24 variables de entrada.
 SENSOR_COLUMNS = [f"US{i}" for i in range(1, 25)]
 
