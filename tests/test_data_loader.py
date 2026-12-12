@@ -179,3 +179,24 @@ def test_load_original_dataset():
         validado,
         check_exact=True,
     )
+
+
+def test_load_malformed_csv(tmp_path):
+    """Rechaza archivos con sintaxis CSV inválida."""
+
+    ruta = tmp_path / "malformed.data"
+
+    fila_valida = crear_fila()
+
+    fila_invalida = '0.5,"0.8,1.2'
+
+    ruta.write_text(
+        fila_valida + "\n" + fila_invalida + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Formato CSV inválido en la línea 2",
+    ):
+        load_raw_data(ruta)

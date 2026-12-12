@@ -1,0 +1,10 @@
+
+[run]
+branch = True
+include =
+    src/data_loader.py
+    src/train_pipeline.py
+
+[report]
+show_missing = True
+precision = 0

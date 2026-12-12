@@ -1,4 +1,5 @@
 venv/
+.venv/
 .ipynb_checkpoints/
 __pycache__/
 *.pyc
@@ -7,3 +8,9 @@ __pycache__/
 reports/optuna/*.db
 # Pipeline SVM generado localmente
 models/svm_pipeline.joblib
+
+
+# Code coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
