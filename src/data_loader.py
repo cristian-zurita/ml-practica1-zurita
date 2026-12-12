@@ -43,6 +43,7 @@ estos mismos parámetros se utilizan para transformar X_test sin volver a
 ajustar el escalador.
 """
 
+import csv
 from pathlib import Path
 
 import pandas as pd
@@ -57,17 +58,58 @@ SENSOR_COLUMNS = [f"US{i}" for i in range(1, 25)]
 COLUMNS = SENSOR_COLUMNS + ["Class"]
 
 
+
 def load_raw_data(path):
     """
-    Carga el dataset original y asigna nombres a las columnas.
+    Carga el dataset y valida su estructura.
+
+    Cada observación debe contener 24 mediciones de
+    sensores y una etiqueta de clasificación.
+
+    Raises:
+        FileNotFoundError: Si el archivo no existe.
+        ValueError: Si el dataset está vacío o presenta
+            una estructura inválida.
     """
-    df = pd.read_csv(
-        path,
-        header=None,
-        names=COLUMNS
-    )
+    columnas_esperadas = len(COLUMNS)
+    observaciones = 0
+
+    with open(path, "r", encoding="utf-8", newline="") as archivo:
+
+        for numero_linea, linea in enumerate(archivo, start=1):
+
+            if not linea.strip():
+                continue
+
+            try:
+                fila = next(csv.reader([linea], strict=True))
+            except csv.Error as error:
+                raise ValueError(
+                    f"Formato CSV inválido en la línea {numero_linea}."
+                ) from error
+
+            if len(fila) != columnas_esperadas:
+                raise ValueError(
+                    f"Línea {numero_linea}: se esperaban "
+                    f"{columnas_esperadas} columnas, "
+                    f"pero se encontraron {len(fila)}."
+                )
+
+            observaciones += 1
+
+        if observaciones == 0:
+            raise ValueError("El dataset está vacío.")
+
+        archivo.seek(0)
+
+        df = pd.read_csv(
+            archivo,
+            header=None,
+            names=COLUMNS,
+        )
 
     return df
+
 
 
 def preprocess(df):
