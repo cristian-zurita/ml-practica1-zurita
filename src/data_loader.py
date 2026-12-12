@@ -178,22 +178,74 @@ def preprocess(df):
     return X, y
 
 
+
 def split_data(X, y):
     """
-    Divide los datos en entrenamiento y prueba usando una proporción 80/20.
+    Divide los datos en entrenamiento y prueba mediante
+    una separación estratificada 80/20 y reproducible.
 
-    stratify=y mantiene aproximadamente la misma proporción
-    de clases en ambos subconjuntos.
+    Parameters:
+        X: DataFrame con las variables de entrada.
+        y: Series con las etiquetas de clasificación.
+
+    Raises:
+        ValueError: Si las entradas o la distribución
+            de clases no permiten una división válida.
     """
+
+    # 1. Validación de correspondencia.
+    if len(X) != len(y):
+        raise ValueError(
+            "X e y deben tener la misma cantidad de observaciones."
+        )
+
+    if not X.index.equals(y.index):
+        raise ValueError(
+            "Los índices de X e y deben coincidir en contenido y orden."
+        )
+
+    if not X.index.is_unique or not y.index.is_unique:
+        raise ValueError(
+            "X e y no deben contener índices duplicados."
+        )
+
+    # 2. Validación de etiquetas.
+    if y.isna().any():
+        raise ValueError(
+            "La variable objetivo contiene etiquetas faltantes."
+        )
+
+    clases_originales = set(y.unique())
+
+    if len(clases_originales) < 2:
+        raise ValueError(
+            "Se requieren al menos dos clases para la clasificación."
+        )
+
+    # 3. División estratificada y reproducible.
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
         test_size=0.20,
         random_state=42,
-        stratify=y
+        stratify=y,
     )
 
+    # 4. Validación de la representación de clases.
+    clases_train = set(y_train.unique())
+    clases_test = set(y_test.unique())
+
+    if (
+        clases_train != clases_originales
+        or clases_test != clases_originales
+    ):
+        raise ValueError(
+            "Todas las clases deben estar representadas "
+            "en entrenamiento y prueba."
+        )
+
     return X_train, X_test, y_train, y_test
+
 
 
 def main():
