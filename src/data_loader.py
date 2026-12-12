@@ -46,6 +46,7 @@ ajustar el escalador.
 import csv
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import RobustScaler
@@ -57,23 +58,34 @@ SENSOR_COLUMNS = [f"US{i}" for i in range(1, 25)]
 # 24 sensores + variable objetivo.
 COLUMNS = SENSOR_COLUMNS + ["Class"]
 
+# Clases permitidas por el dataset original.
+VALID_CLASSES = frozenset({
+    "Move-Forward",
+    "Slight-Right-Turn",
+    "Sharp-Right-Turn",
+    "Slight-Left-Turn",
+})
+
 
 
 def load_raw_data(path):
     """
-    Carga el dataset y valida su estructura.
+    Carga el dataset y valida su estructura y contenido.
 
-    Cada observación debe contener 24 mediciones de
-    sensores y una etiqueta de clasificación.
+    Cada observación debe contener 24 mediciones
+    numéricas finitas y una etiqueta de clasificación
+    perteneciente al dominio permitido.
 
     Raises:
         FileNotFoundError: Si el archivo no existe.
-        ValueError: Si el dataset está vacío o presenta
-            una estructura inválida.
+        ValueError: Si el dataset está vacío o contiene
+            datos estructural, numérica o semánticamente
+            inválidos.
     """
     columnas_esperadas = len(COLUMNS)
     observaciones = 0
 
+    # 1. Validación estructural.
     with open(path, "r", encoding="utf-8", newline="") as archivo:
 
         for numero_linea, linea in enumerate(archivo, start=1):
@@ -108,7 +120,48 @@ def load_raw_data(path):
             names=COLUMNS,
         )
 
+    # 2. Validación numérica.
+    for columna in SENSOR_COLUMNS:
+
+        valores = pd.to_numeric(
+            df[columna],
+            errors="coerce",
+        )
+
+        invalidos = ~np.isfinite(
+            valores.to_numpy(
+                dtype=float,
+                na_value=np.nan,
+            )
+        )
+
+        if invalidos.any():
+            posicion = int(np.flatnonzero(invalidos)[0])
+
+            raise ValueError(
+                f"Observación {posicion + 1}, "
+                f"columna {columna}: "
+                "se requiere un valor numérico finito."
+            )
+
+        df[columna] = valores
+
+    # 3. Validación semántica.
+    clases_invalidas = ~df["Class"].isin(VALID_CLASSES)
+
+    if clases_invalidas.any():
+        posicion = int(
+            np.flatnonzero(clases_invalidas.to_numpy())[0]
+        )
+
+        raise ValueError(
+            f"Observación {posicion + 1}, "
+            f"columna Class: etiqueta inválida "
+            f"{df['Class'].iloc[posicion]!r}."
+        )
+
     return df
+
 
 
 

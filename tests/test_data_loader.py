@@ -66,3 +66,116 @@ def test_load_invalid_column_count(
 
     with pytest.raises(ValueError, match="25 columnas"):
         load_raw_data(ruta)
+
+
+@pytest.mark.parametrize(
+    "valor",
+    ["error", "", "NaN", "inf", "-inf"],
+)
+def test_load_invalid_sensor_value(tmp_path, valor):
+    """Rechaza mediciones inválidas de los sensores."""
+    ruta = tmp_path / "invalid_sensor.data"
+
+    sensores = ["0.5"] * 24
+    sensores[0] = valor
+
+    fila = ",".join(sensores + ["Move-Forward"])
+
+    ruta.write_text(
+        fila + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="US1"):
+        load_raw_data(ruta)
+
+
+@pytest.mark.parametrize("etiqueta", ["Stop", ""])
+def test_load_invalid_class(tmp_path, etiqueta):
+    """Rechaza etiquetas desconocidas o vacías."""
+    ruta = tmp_path / "invalid_class.data"
+
+    ruta.write_text(
+        crear_fila(etiqueta=etiqueta) + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Class"):
+        load_raw_data(ruta)
+
+@pytest.mark.parametrize("indice", [11, 23])
+@pytest.mark.parametrize("valor", ["error", "NaN", "inf"])
+def test_load_invalid_sensor_later_row(tmp_path, indice, valor):
+    """Detecta mediciones inválidas en otros sensores."""
+    ruta = tmp_path / "invalid_sensor_later.data"
+
+    sensores = ["0.5"] * 24
+    sensores[indice] = valor
+
+    fila_invalida = ",".join(sensores + ["Move-Forward"])
+
+    ruta.write_text(
+        crear_fila() + "\n" + fila_invalida + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match=rf"Observación 2, columna US{indice + 1}:",
+    ):
+        load_raw_data(ruta)
+
+
+def test_load_all_valid_classes(tmp_path):
+    """Comprueba la aceptación de las cuatro clases."""
+    ruta = tmp_path / "valid_classes.data"
+
+    clases = [
+        "Move-Forward",
+        "Slight-Right-Turn",
+        "Sharp-Right-Turn",
+        "Slight-Left-Turn",
+    ]
+
+    filas = [
+        crear_fila(etiqueta=clase)
+        for clase in clases
+    ]
+
+    ruta.write_text(
+        "\n".join(filas) + "\n",
+        encoding="utf-8",
+    )
+
+    df = load_raw_data(ruta)
+
+    assert df.shape == (4, 25)
+    assert df["Class"].tolist() == clases
+
+
+def test_load_original_dataset():
+    """Verifica que la validación conserve los datos originales."""
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    ruta = raiz / "data/raw/sensor_readings_24.data"
+
+    columnas = [
+        f"US{i}" for i in range(1, 25)
+    ] + ["Class"]
+
+    original = pd.read_csv(
+        ruta,
+        header=None,
+        names=columnas,
+    )
+
+    validado = load_raw_data(ruta)
+
+    assert validado.shape == (5456, 25)
+
+    pd.testing.assert_frame_equal(
+        original,
+        validado,
+        check_exact=True,
+    )
