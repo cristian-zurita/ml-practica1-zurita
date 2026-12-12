@@ -1,5 +1,8 @@
 
+
+import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import numpy as np
@@ -14,6 +17,7 @@ from src.data_loader import (
     preprocess,
     split_data,
 )
+
 
 
 def crear_pipeline():
@@ -65,6 +69,72 @@ def evaluar_pipeline(modelo, X_test, y_test):
     return accuracy, f1_macro
 
 
+def guardar_pipeline_verificado(
+    modelo,
+    ruta,
+    X_verificacion,
+    predicciones_esperadas,
+):
+    """
+    Guarda y verifica un pipeline antes de reemplazar
+    el archivo definitivo.
+
+    Conserva el archivo anterior si se produce un error
+    antes del reemplazo.
+
+    Raises:
+        OSError: Si falla una operación de almacenamiento.
+        RuntimeError: Si las predicciones recuperadas
+            no coinciden con las esperadas.
+    """
+
+    ruta = Path(ruta)
+
+    # 1. Garantizar la existencia del directorio.
+    ruta.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    # 2. Crear un directorio temporal en el mismo
+    # sistema de archivos que el destino.
+    with TemporaryDirectory(
+        prefix=".pipeline-",
+        dir=ruta.parent,
+    ) as directorio_temporal:
+
+        ruta_temporal = (
+            Path(directorio_temporal) / ruta.name
+        )
+
+        # 3. Serializar el modelo.
+        joblib.dump(modelo, ruta_temporal)
+
+        # 4. Recuperar el modelo temporal.
+        modelo_recuperado = joblib.load(
+            ruta_temporal
+        )
+
+        # 5. Verificar las predicciones.
+        predicciones_recuperadas = (
+            modelo_recuperado.predict(X_verificacion)
+        )
+
+        if not np.array_equal(
+            predicciones_esperadas,
+            predicciones_recuperadas,
+        ):
+            raise RuntimeError(
+                "Las predicciones del modelo "
+                "recuperado no coinciden."
+            )
+
+        # 6. Reemplazar el archivo definitivo.
+        os.replace(ruta_temporal, ruta)
+
+    return ruta
+
+
 def main():
     """Orquesta el flujo de entrenamiento y evaluación."""
 
@@ -97,18 +167,16 @@ def main():
     # 7. Obtener predicciones para verificar persistencia.
     predicciones = modelo.predict(X_test)
 
-    # 8. Guardar el pipeline entrenado.
+
+    # 8. Guardar y verificar el pipeline.
     ruta_modelo = raiz / "models" / "svm_pipeline.joblib"
-    joblib.dump(modelo, ruta_modelo)
 
-    # 9. Recuperar el pipeline desde el archivo.
-    modelo_recuperado = joblib.load(ruta_modelo)
-
-    # 10. Comprobar que las predicciones no cambian.
-    predicciones_recuperadas = modelo_recuperado.predict(X_test)
-
-    if not np.array_equal(predicciones, predicciones_recuperadas):
-        raise RuntimeError("Las predicciones no coinciden.")
+    guardar_pipeline_verificado(
+        modelo,
+        ruta_modelo,
+        X_test,
+        predicciones,
+    )
 
     print("Modelo guardado:", ruta_modelo)
     print("Verificación: predicciones idénticas.")
