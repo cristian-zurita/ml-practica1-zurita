@@ -1,0 +1,6 @@
+
+# Pipeline runtime dependencies
+-r requirements-pipeline.txt
+
+# Testing
+pytest==9.2.0
